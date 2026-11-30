@@ -901,18 +901,17 @@ export class AngularMultiSelect
     // tslint:disable-next-line:triple-equals
     if ((evt != null || evt != '') && !this.settings.groupBy) {
       if (this.settings.searchBy.length > 0) {
-        for (let t = 0; t < this.settings.searchBy.length; t++) {
-          this.virtualdata.filter((el: any) => {
-            if (
-              el[this.settings.searchBy[t].toString()]
-                .toString()
-                .toLowerCase()
-                .indexOf(evt.toString().toLowerCase()) >= 0
-            ) {
-              filteredElems.push(el);
-            }
-          });
-        }
+        const term = evt.toString().toLowerCase();
+        this.virtualdata.forEach((el: any) => {
+          const matches = this.settings.searchBy.some(
+            (key: string) =>
+              el[key] != null &&
+              el[key].toString().toLowerCase().indexOf(term) >= 0,
+          );
+          if (matches) {
+            filteredElems.push(el);
+          }
+        });
       } else {
         // tslint:disable-next-line:space-before-function-paren
         this.virtualdata.filter(function (el: any) {
