@@ -592,21 +592,16 @@ export class AngularMultiSelect
     this.isSelectAll = isAllSelected;
     this.isSelectAllIndeterminate = isAnySelected && !isAllSelected;
 
-    let headerStates: Array<{
-      checked: boolean;
-      indeterminate: boolean;
-    } | null> = [];
     if (this.settings.groupBy) {
-      headerStates = (this.groupedData || []).map((g) => {
+      (this.groupedData || []).forEach((g) => {
         if (!g || !g.list) {
-          return null;
+          return;
         }
         const groupAllSelected =
           g.list.length > 0 && g.list.every((i) => this.isSelected(i));
         const groupAnySelected = g.list.some((i) => this.isSelected(i));
         g.selected = groupAllSelected;
         g.indeterminate = groupAnySelected && !groupAllSelected;
-        return { checked: g.selected, indeterminate: g.indeterminate };
       });
     }
 
@@ -615,9 +610,6 @@ export class AngularMultiSelect
         this.isSelectAll,
         this.isSelectAllIndeterminate,
       );
-      if (this.settings.groupBy) {
-        this._syncGroupHeaders(headerStates);
-      }
     }
   }
 
@@ -638,27 +630,6 @@ export class AngularMultiSelect
     });
   }
 
-  private _syncGroupHeaders(
-    states: Array<{ checked: boolean; indeterminate: boolean } | null>,
-  ): void {
-    setTimeout(() => {
-      const headers =
-        this.dropdownListElem &&
-        this.dropdownListElem.nativeElement.querySelectorAll(
-          'li.grp-title > input[type="checkbox"]',
-        );
-      if (!headers) {
-        return;
-      }
-      states.forEach((st, idx) => {
-        const h = headers.item(idx);
-        if (h && st) {
-          h.checked = st.checked;
-          h.indeterminate = st.indeterminate;
-        }
-      });
-    });
-  }
 
   filterGroupedList() {
     if (this.filter === '' || this.filter == null) {
@@ -667,30 +638,25 @@ export class AngularMultiSelect
     }
 
     const filterTerm = this.filter.toLowerCase();
+    const searchKeys =
+      this.settings.searchBy && this.settings.searchBy.length > 0
+        ? this.settings.searchBy
+        : [this.settings.labelKey];
+    const matchesItem = (item) =>
+      searchKeys.some(
+        (key) =>
+          item[key] != null &&
+          item[key].toString().toLowerCase().indexOf(filterTerm) > -1,
+      );
 
     this.groupedData = this.cloneArray(this.groupCachedItems);
     this.groupedData = this.groupedData.filter((obj) => {
-      let arr = [];
-      if (obj[this.settings.labelKey].toLowerCase().indexOf(filterTerm) > -1) {
-        arr = obj.list;
-      } else {
-        arr = obj.list.filter((t) => {
-          return (
-            t[this.settings.labelKey].toLowerCase().indexOf(filterTerm) > -1
-          );
-        });
-      }
+      const groupMatches =
+        obj[this.settings.labelKey].toLowerCase().indexOf(filterTerm) > -1;
 
-      obj.list = arr;
-      if (obj[this.settings.labelKey].toLowerCase().indexOf(filterTerm) > -1) {
-        return arr;
-      } else {
-        return arr.some((cat) => {
-          return (
-            cat[this.settings.labelKey].toLowerCase().indexOf(filterTerm) > -1
-          );
-        });
-      }
+      obj.list = groupMatches ? obj.list : obj.list.filter(matchesItem);
+
+      return groupMatches ? obj.list : obj.list.some(matchesItem);
     });
 
     // added for is select-all
@@ -935,18 +901,17 @@ export class AngularMultiSelect
     // tslint:disable-next-line:triple-equals
     if ((evt != null || evt != '') && !this.settings.groupBy) {
       if (this.settings.searchBy.length > 0) {
-        for (let t = 0; t < this.settings.searchBy.length; t++) {
-          this.virtualdata.filter((el: any) => {
-            if (
-              el[this.settings.searchBy[t].toString()]
-                .toString()
-                .toLowerCase()
-                .indexOf(evt.toString().toLowerCase()) >= 0
-            ) {
-              filteredElems.push(el);
-            }
-          });
-        }
+        const term = evt.toString().toLowerCase();
+        this.virtualdata.forEach((el: any) => {
+          const matches = this.settings.searchBy.some(
+            (key: string) =>
+              el[key] != null &&
+              el[key].toString().toLowerCase().indexOf(term) >= 0,
+          );
+          if (matches) {
+            filteredElems.push(el);
+          }
+        });
       } else {
         // tslint:disable-next-line:space-before-function-paren
         this.virtualdata.filter(function (el: any) {
